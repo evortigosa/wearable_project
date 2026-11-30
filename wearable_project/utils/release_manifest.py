@@ -1,6 +1,6 @@
 """
 Wearable Data Processing and Modeling project
-Generated integrity manifest for the 0.3.0 release.
+Generated integrity manifest for the 0.4.0 release.
 Regenerate with `python -m wearable_project.utils.regenerate_manifest --write`; do not edit by hand.
 """
 
@@ -50,13 +50,13 @@ EXPECTED_CORE_PROCESSING_MODULE_SHA256 = {
 
 EXPECTED_GFIT_MODULE_SHA256 = {
     "__init__.py": "f646720ad59cbea99dcc8bbd73867f5417e582ec5a9129d357822f71fa7139a8",
-    "candidate_decoders.py": "a4849b5e9df74748ad564ffd9b9d8c27b817f0de08d1b53a71d40b6a3b4cb597",
+    "candidate_decoders.py": "ab53ad8f9eaaf10b105b2f64b7d828e90db4e41c1d065811ae00b23f0d0564ff",
     "cleaners.py": "7655cd01f0db1680bb51bb6db7e370642b70b33e5a5f5dca09181151888c9ff5",
     "environment.py": "25841a0cc27fc0612ae72680e7ff69fedfa45d508e777249fa1483a753ea5d82",
-    "models.py": "6eb5891b3e28121e05f93e24a81785a9aba34339b9decddc5b6e5415ee279271",
+    "models.py": "c0a2943cc33999e90e1c934c69c46a891f3b7d7f4cba91f1b111b1cdf73a00aa",
     "parser.py": "123daad39cbf0c1fb80e2fcde8d0d366b204136c522d7254ce2b1688131cc252",
     "pipeline.py": "b021eeebdfe9f256c6d2abafae322e740da3d8b2b37acd8b0540e36ae2859245",
-    "registry.py": "0bbde80cd14dc13804c4296ae3ca65751b7cef3447da6f364d9a82f1c60cc6e8",
+    "registry.py": "63112ec03c7222df5621b4596021abf99ac66102ecf6424087aa296dec0af1ac",
     "resampling.py": "16289799fdfcc231f52203524f35b268ac20c9d2a51fb6222913e844cda09a0c",
     "scan.py": "760ba66d84de86316bab66afd347daeaaced47ac38dc63a1f3ce0a8129e49a4d",
     "tracker.py": "fefe5419144d08f6a6d8068082584f94cd06293a52362aeb679cd008faacc63c",
