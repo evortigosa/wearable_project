@@ -29,6 +29,7 @@ from wearable_project.processing.google_fitness.registry import (
     UNREGISTERED_ACTIVITY_POLICY,
     IdentityMaturity,
     NativeFeatureFamily,
+    OptionalSourceField,
     RouteKind,
     activity_feature_names,
     feature_names,
@@ -255,6 +256,46 @@ def test_source_feature_version_contracts_cover_exactly_the_phase0_inventory() -
     assert get_source_feature_version_spec("Weight", "1.0").envelope.value == "dict"
     assert get_source_feature_version_spec("Weight", "2.0").envelope.value == "list"
     assert get_source_feature_version_spec("StepCount", "2.0").maximum_items == 3
+
+
+def test_only_calories_v2_declares_an_optional_source_field() -> None:
+    declared = {
+        spec.key: spec.optional_source_fields
+        for spec in SOURCE_FEATURE_VERSION_SPECS if spec.optional_source_fields
+    }
+    assert set(declared) == {("Calories", "2.0")}
+    (field,) = declared[("Calories", "2.0")]
+    assert field.name == "was_manually_entered"
+    assert field.accepted_values == (False,)
+    assert field.rationale
+
+    calories_v2 = get_source_feature_version_spec("Calories", "2.0")
+    assert calories_v2.expected_source_fields == ("start_date", "end_date", "calorie", "day")
+    assert calories_v2.accepted_source_fields == ("start_date", "end_date", "calorie", "day", "was_manually_entered")
+    for spec in SOURCE_FEATURE_VERSION_SPECS:
+        if spec.key != ("Calories", "2.0"):
+            assert spec.accepted_source_fields == spec.expected_source_fields
+
+    # The optional field is a source-contract tolerance only: the native Calories schema is unchanged.
+    assert "was_manually_entered" not in get_feature_spec("Calories").column_names
+
+
+def test_optional_source_field_accepts_exact_values_only() -> None:
+    field = OptionalSourceField(name="flag", accepted_values=(False, 3, "x", None), rationale="test")
+    assert all(field.accepts(value) for value in (False, 3, "x", None))
+    assert not any(field.accepts(value) for value in (True, 0, 1, 3.0, "X", "", [], {}, "3", "False"))
+    assert field.as_dict() == {"name": "flag", "accepted_values": [False, 3, "x", None], "rationale": "test"}
+    with pytest.raises(FrozenInstanceError):
+        field.name = "other"  # type: ignore[misc]
+
+
+def test_registry_payload_lists_optional_source_fields_for_every_contract() -> None:
+    contracts = {(item["feature"], item["version"]): item for item in registry_payload()["source_feature_versions"]}
+    assert len(contracts) == 10
+    for key, item in contracts.items():
+        expected = ["was_manually_entered"] if key == ("Calories", "2.0") else []
+        assert [field["name"] for field in item["optional_source_fields"]] == expected
+    assert contracts[("Calories", "2.0")]["optional_source_fields"][0]["accepted_values"] == [False]
 
 
 def test_step_count_union_schema_preserves_all_distinct_source_concepts() -> None:

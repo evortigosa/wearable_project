@@ -102,7 +102,7 @@ def _parse_rows(
 
 
 def test_wp2_parser_version_and_wp1_registry_fingerprint_are_stable() -> None:
-    assert PARSER_VERSION == "google-fitness-parser-wp2-0.1.0"
+    assert PARSER_VERSION == "google-fitness-parser-wp2-0.1.1"
     assert registry_fingerprint() == EXPECTED_REGISTRY_FINGERPRINT
 
 
@@ -450,6 +450,119 @@ def test_negative_calories_and_nonpoint_weight_are_preserved(tmp_path: Path) -> 
     weight = result.records_by_feature["Weight"][0]
     assert weight["start_date"] != weight["end_date"]
     assert "duration" not in weight
+
+
+def _daily_total_item(value_field: str = "calorie", **extra: Any) -> dict[str, Any]:
+    return {
+        "start_date": "2024-01-01T00:00:00.000Z",
+        "end_date": "2024-01-01T23:59:59.999Z",
+        value_field: 1432,
+        "day": "Mon",
+        **extra,
+    }
+
+
+def test_calories_v2_accepts_was_manually_entered_false_without_materializing_it(tmp_path: Path) -> None:
+    result = _parse_rows(
+        tmp_path,
+        [
+            _outer_row(outer_id="C10", feature="Calories", version="2.0", payload=[_daily_total_item()]),
+            _outer_row(
+                outer_id="C11",
+                feature="Calories",
+                version="2.0",
+                payload=[_daily_total_item(was_manually_entered=False)],
+                outer_datetime="2024-01-02 00:00:00",
+            ),
+        ],
+    )
+
+    assert result.candidate_items_seen == 2
+    assert result.valid_candidates == 2
+    assert result.malformed_candidates == 0
+    assert result.malformed_reason_counts == {}
+    assert not result.diagnostics
+    plain, flagged = result.records_by_feature["Calories"]
+    assert flagged["outer_id"] == "C11"
+    assert "was_manually_entered" not in flagged
+    assert set(flagged) == set(plain)
+    assert {key: value for key, value in flagged.items() if key != "outer_id"} == {
+        key: value for key, value in plain.items() if key != "outer_id"
+    }
+
+
+@pytest.mark.parametrize("value", [True, 0, 1, None, "false", "False", 0.0, [False], {"value": False}])
+def test_calories_v2_was_manually_entered_other_than_false_stays_malformed(tmp_path: Path, value: Any) -> None:
+    result = _parse_rows(
+        tmp_path,
+        [
+            _outer_row(
+                outer_id="C12",
+                feature="Calories",
+                version="2.0",
+                payload=[_daily_total_item(was_manually_entered=value)],
+            )
+        ],
+    )
+
+    assert result.valid_candidates == 0
+    assert result.malformed_candidates == 1
+    assert result.malformed_items[0].reason_codes == ("was_manually_entered:value_outside_accepted_contract",)
+    assert json.loads(result.malformed_items[0].item_json)["was_manually_entered"] == value
+    assert "Calories" not in result.records_by_feature
+
+
+@pytest.mark.parametrize(
+    "feature, version, value_field",
+    [("Calories", "1.0", "calorie"), ("Distance", "1.0", "distance"), ("Distance", "2.0", "distance")],
+)
+def test_was_manually_entered_is_accepted_only_where_the_contract_declares_it(
+    tmp_path: Path, feature: str, version: str, value_field: str,
+) -> None:
+    result = _parse_rows(
+        tmp_path,
+        [
+            _outer_row(
+                outer_id="X1",
+                feature=feature,
+                version=version,
+                payload=[_daily_total_item(value_field, was_manually_entered=False)],
+            )
+        ],
+    )
+
+    assert result.valid_candidates == 0
+    assert result.malformed_candidates == 1
+    assert result.malformed_reason_counts == {"unexpected_source_fields:was_manually_entered": 1}
+    assert feature not in result.records_by_feature
+
+
+def test_calories_v2_optional_field_does_not_hide_other_contract_drift(tmp_path: Path) -> None:
+    result = _parse_rows(
+        tmp_path,
+        [
+            _outer_row(
+                outer_id="C13",
+                feature="Calories",
+                version="2.0",
+                payload=[_daily_total_item(was_manually_entered=False, source="manual")],
+            ),
+            _outer_row(
+                outer_id="C14",
+                feature="Calories",
+                version="2.0",
+                payload=[_daily_total_item(was_manually_entered=True, source="manual")],
+                outer_datetime="2024-01-02 00:00:00",
+            ),
+        ],
+    )
+
+    assert result.valid_candidates == 0
+    assert result.malformed_candidates == 2
+    assert result.malformed_items[0].reason_codes == ("unexpected_source_fields:source",)
+    assert result.malformed_items[1].reason_codes == (
+        "unexpected_source_fields:source", "was_manually_entered:value_outside_accepted_contract",
+    )
 
 
 def test_four_style_weight_malformed_item_is_counted_once_with_two_reasons(tmp_path: Path,) -> None:

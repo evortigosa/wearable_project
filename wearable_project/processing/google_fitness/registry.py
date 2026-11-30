@@ -19,9 +19,9 @@ from typing import Iterable, Mapping
 SOURCE_KEY = "google_fitness"
 NORMALIZED_RAW_SOURCE = "googlefitness"
 RAW_SOURCE_LABELS = frozenset({"GoogleFitness"})
-REGISTRY_VERSION = "2026-10-google-fitness-native-wp1"
+REGISTRY_VERSION = "2026-11-google-fitness-native-wp1"
 REGISTRY_SCHEMA_VERSION = 1
-EXPECTED_REGISTRY_FINGERPRINT = "3b10ffc152f3b1ad3b966b367e1c40b1eeb8ba670bfdabecb46c9ca8bab47d68"
+EXPECTED_REGISTRY_FINGERPRINT = "e3adf7a6286d2cc8e06281ca44e652c5232562094126aa7ddf6bc5aee1efdc23"
 
 OUTER_SCHEMA_COLUMNS = (
     "id",
@@ -271,6 +271,30 @@ class ActivityRoute:
 
 
 @dataclass(frozen=True, slots=True)
+class OptionalSourceField:
+    """
+    A source field that a newer collector may attach to an item without changing what the item means. The field is
+    accepted only with one of ``accepted_values`` (same type and value) and is not materialized in the native
+    product. Any other value keeps the item a malformed candidate, so a new meaning is reviewed before it can reach
+    native output.
+    """
+
+    name: str
+    accepted_values: tuple[bool | int | float | str | None, ...]
+    rationale: str
+
+    def accepts(self, value: object) -> bool:
+        return any(type(value) is type(accepted) and value == accepted for accepted in self.accepted_values)
+
+    def as_dict(self) -> dict[str, object]:
+        return {
+            "name": self.name,
+            "accepted_values": list(self.accepted_values),
+            "rationale": self.rationale,
+        }
+
+
+@dataclass(frozen=True, slots=True)
 class SourceFeatureVersionSpec:
     feature: str
     version: str
@@ -282,10 +306,16 @@ class SourceFeatureVersionSpec:
     expected_source_fields: tuple[str, ...]
     malformed_items_are_diagnostics: bool
     notes: tuple[str, ...] = ()
+    optional_source_fields: tuple[OptionalSourceField, ...] = ()
 
     @property
     def key(self) -> tuple[str, str]:
         return (self.feature, self.version)
+
+    @property
+    def accepted_source_fields(self) -> tuple[str, ...]:
+        """Expected fields followed by the optional fields that may accompany them."""
+        return (*self.expected_source_fields, *(field.name for field in self.optional_source_fields))
 
     def as_dict(self) -> dict[str, object]:
         return {
@@ -297,6 +327,7 @@ class SourceFeatureVersionSpec:
             "maximum_items": self.maximum_items,
             "accepted_item_types": list(self.accepted_item_types),
             "expected_source_fields": list(self.expected_source_fields),
+            "optional_source_fields": [field.as_dict() for field in self.optional_source_fields],
             "malformed_items_are_diagnostics": self.malformed_items_are_diagnostics,
             "notes": list(self.notes),
         }
@@ -1308,6 +1339,17 @@ _SOURCE_FEATURE_VERSION_SPECS = (
         accepted_item_types=("dict",),
         expected_source_fields=("start_date", "end_date", "calorie", "day"),
         malformed_items_are_diagnostics=True,
+        notes=("was_manually_entered=false is accepted and not materialized; any other value is malformed.",),
+        optional_source_fields=(
+            OptionalSourceField(
+                name="was_manually_entered",
+                accepted_values=(False,),
+                rationale=(
+                    "Sent by newer collectors since December 2024; observed only as false in the 2026-10 snapshot. A "
+                    "true value would mark a manual entry and needs a reviewed policy before it becomes native output."
+                ),
+            ),
+        ),
     ),
     SourceFeatureVersionSpec(
         feature="Distance",
@@ -1527,6 +1569,17 @@ def validate_registry() -> RegistryValidation:
     )
     if duplicate_contracts:
         issues.append(f"duplicate source feature/version contracts: {duplicate_contracts}")
+    for contract in SOURCE_FEATURE_VERSION_SPECS:
+        label = f"{contract.feature}/{contract.version}"
+        optional_names = [field.name for field in contract.optional_source_fields]
+        if _duplicates(optional_names):
+            issues.append(f"duplicate optional source fields for {label}")
+        if set(optional_names) & set(contract.expected_source_fields):
+            issues.append(f"optional source field repeats an expected field for {label}")
+        if any(not field.accepted_values for field in contract.optional_source_fields):
+            issues.append(f"optional source field without accepted values for {label}")
+        if optional_names and contract.envelope is PayloadEnvelope.SCALAR_INTEGER:
+            issues.append(f"scalar payload cannot declare optional source fields: {label}")
 
     if len(NATIVE_FEATURE_SPECS) != 67:
         issues.append(f"expected 67 native feature specs, found {len(NATIVE_FEATURE_SPECS)}")

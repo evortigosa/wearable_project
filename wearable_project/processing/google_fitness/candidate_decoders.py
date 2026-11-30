@@ -14,7 +14,8 @@ import re
 from typing import Any, Iterable, Mapping
 from wearable_project.processing.google_fitness.registry import (
     ACTIVITY_MEASUREMENT_ORDER, PayloadEnvelope, STEP_COUNT_DATA_SOURCE_ID, STEP_COUNT_DATA_TYPE_NAME,
-    UNREGISTERED_ACTIVITY_POLICY, get_activity_route, get_feature_spec, get_source_feature_version_spec,
+    SourceFeatureVersionSpec, UNREGISTERED_ACTIVITY_POLICY, get_activity_route, get_feature_spec,
+    get_source_feature_version_spec,
 )
 
 
@@ -144,6 +145,19 @@ def _unexpected_fields(item: Mapping[str, Any], allowed: Iterable[str], *, prefi
     return (f"{prefix}unexpected_source_fields:{label}",)
 
 
+def _source_field_issues(item: Mapping[str, Any], contract: SourceFeatureVersionSpec) -> tuple[str, ...]:
+    """
+    Field-level contract check shared by the item decoders. Fields outside the contract are reported together; an
+    optional field is accepted only with one of the values its contract lists and is never materialized.
+    """
+
+    issues = list(_unexpected_fields(item, contract.accepted_source_fields))
+    for optional in contract.optional_source_fields:
+        if optional.name in item and not optional.accepts(item[optional.name]):
+            issues.append(f"{optional.name}:value_outside_accepted_contract")
+    return tuple(issues)
+
+
 def _extract_error_code(exc: _CandidateValueError) -> str:
     return str(exc)
 
@@ -187,9 +201,7 @@ def _decode_activity_candidate(item: Any, context: _CandidateContext) -> _Candid
     if not isinstance(item, Mapping):
         return _CandidateOutcome(native_feature=None, record=None, reason_codes=("non_dict_list_item",),)
 
-    reasons = list(_unexpected_fields(item, get_source_feature_version_spec(
-        "Activities", context.version
-    ).expected_source_fields))
+    reasons = list(_source_field_issues(item, get_source_feature_version_spec("Activities", context.version)))
 
     try:
         raw_label = _required_string(item.get("activity_name"), field_name="activity_name", nonempty=True)
@@ -303,7 +315,7 @@ def _decode_interval_total_candidate(item: Any, context: _CandidateContext) -> _
     if not isinstance(item, Mapping):
         return _CandidateOutcome(None, None, ("non_dict_list_item",))
     contract = get_source_feature_version_spec(context.source_feature, context.version)
-    reasons = list(_unexpected_fields(item, contract.expected_source_fields))
+    reasons = list(_source_field_issues(item, contract))
     value_field = "calorie" if context.source_feature == "Calories" else "distance"
 
     try:
@@ -349,7 +361,7 @@ def _decode_anthropometric_candidate(item: Any, context: _CandidateContext) -> _
     if not isinstance(item, Mapping):
         return _CandidateOutcome(None, None, ("non_dict_list_item", "missing_or_nonnumeric_value"),)
     contract = get_source_feature_version_spec(context.source_feature, context.version)
-    reasons = list(_unexpected_fields(item, contract.expected_source_fields))
+    reasons = list(_source_field_issues(item, contract))
 
     try:
         start_date, start = _normalize_datetime(item.get("start_date"), field_name="start_date")
@@ -440,7 +452,7 @@ def _decode_step_count_alternative_candidate(item: Any, context: _CandidateConte
     if not isinstance(item, Mapping):
         return _CandidateOutcome(None, None, ("non_dict_list_item",))
     contract = get_source_feature_version_spec("StepCount", context.version)
-    reasons = list(_unexpected_fields(item, contract.expected_source_fields))
+    reasons = list(_source_field_issues(item, contract))
 
     try:
         outer_datetime, _ = _normalize_datetime(context.outer_datetime, field_name="outer_datetime")

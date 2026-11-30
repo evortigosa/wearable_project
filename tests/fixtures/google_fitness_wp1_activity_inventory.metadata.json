@@ -1,6 +1,6 @@
 {
-  "accepted_registry_fingerprint": "3b10ffc152f3b1ad3b966b367e1c40b1eeb8ba670bfdabecb46c9ca8bab47d68",
-  "accepted_registry_version": "2026-10-google-fitness-native-wp1",
+  "accepted_registry_fingerprint": "e3adf7a6286d2cc8e06281ca44e652c5232562094126aa7ddf6bc5aee1efdc23",
+  "accepted_registry_version": "2026-11-google-fitness-native-wp1",
   "activity_destination_count": 62,
   "activity_route_count": 66,
   "derivation": "One row per accepted raw activity label; boolean field-presence columns indicate whether the field was observed at least once for that label in the full cohort. Counts and participant identifiers are intentionally excluded from the registry fixture.",

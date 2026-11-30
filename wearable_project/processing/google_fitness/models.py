@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 
-PARSER_VERSION = "google-fitness-parser-wp2-0.1.0"
+PARSER_VERSION = "google-fitness-parser-wp2-0.1.1"
 CANDIDATE_LINEAGE_VERSION = "google-fitness-candidate-lineage-wp3-0.1.0"
 
 
