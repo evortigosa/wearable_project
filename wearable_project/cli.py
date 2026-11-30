@@ -8,6 +8,7 @@ from __future__ import annotations
 import argparse
 from collections.abc import Sequence
 from wearable_project import __version__
+from wearable_project.converter.cli import add_converter_commands
 from wearable_project.curation.cli import add_curation_commands
 from wearable_project.processing.cli import add_processing_commands
 
@@ -21,6 +22,7 @@ def build_parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     add_processing_commands(commands)
     add_curation_commands(commands)
+    add_converter_commands(commands)
     return parser
 
 
