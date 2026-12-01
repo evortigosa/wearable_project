@@ -5,14 +5,15 @@
 
 For most researchers, the package starts and ends with **DataLoaders**: one public `<Feature>Loader` class per
 feature, pandas output with stable schemas and dtypes, native or curated data, and state-backed integrity checks.
-Processing and curation are included for the small number of data engineers who maintain the cohort products.
+Database-dump conversion, processing and curation are included for the small number of data engineers who maintain
+the cohort products.
 
 Developed at the Segal Lab, Department of Computer Science and Applied Mathematics, Weizmann Institute of Science.
 A project overview is available in [this presentation](https://docs.google.com/presentation/d/1dbA7ByPcUTwcUZf5fLVpNBrlMeY5RP5Myy0WmeKwETI/edit?usp=drivesdk).
 
 | Package                  | Sources                            |                                       Public feature loaders | Default phase | Python |
 |--------------------------|------------------------------------|-------------------------------------------------------------:|---------------|--------|
-| `wearable-project 0.4.0` | Apple HealthKit and Google Fitness | 96 unique modules: 33 Apple + 67 Google, with 4 shared names | `curated`     | 3.10+  |
+| `wearable-project 0.4.1` | Apple HealthKit and Google Fitness | 96 unique modules: 33 Apple + 67 Google, with 4 shared names | `curated`     | 3.10+  |
 
 ## Contents
 
@@ -25,7 +26,7 @@ A project overview is available in [this presentation](https://docs.google.com/p
 - [Statistics, metrics, figures and reports](#statistics-metrics-figures-and-reports)
 - [Processing and curation for data engineers](#processing-and-curation-for-data-engineers)
 - [Cohort acceptance and release qualification](#cohort-acceptance-and-release-qualification)
-- [Repository layout and developer documentation](#repository-layout-and-developer-documentation)
+- [Repository layout](#repository-layout)
 - [Running the tests](#running-the-tests)
 
 ## Install
@@ -35,7 +36,7 @@ Install the release wheel in an isolated environment:
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-python -m pip install ./wearable_project-0.4.0-py3-none-any.whl
+python -m pip install ./wearable_project-0.4.1-py3-none-any.whl
 ```
 
 For development from a checkout:
@@ -45,17 +46,22 @@ python -m pip install -e ".[dev]"
 ```
 
 Runtime requirements are Python 3.10 or newer, pandas 2.0 or newer, matplotlib 3.5 or newer, and tqdm 4.66 or
-newer. `pyarrow` is optional and is needed only for Parquet exports and their tests.
+newer. `pyarrow` 14.0.1 or newer is optional and is needed only for Parquet exports, the database-dump converter
+(`convert-chunks`) and their tests. The `parquet` extra installs it, and the `dev` extra includes it:
+
+```bash
+python -m pip install "./wearable_project-0.4.1-py3-none-any.whl[parquet]"
+```
 
 Check the installed artifact from a directory outside the source checkout:
 
 ```bash
 wearable-project --version
-# wearable-project 0.4.0
+# wearable-project 0.4.1
 
 python - <<'PY'
 from wearable_project import __version__
-assert __version__ == "0.4.0"
+assert __version__ == "0.4.1"
 print("wearable-project", __version__)
 PY
 ```
@@ -64,7 +70,9 @@ PY
 
 The permanent HPP native and curated roots are already configured as defaults in the laboratory environment. A
 normal analysis therefore needs only a feature class and, for Google Fitness, an explicit source when the feature
-name is shared with Apple.
+name is shared with Apple. The roots hold the cohort as of the database dump of 16 October 2026;
+[Data snapshot and changes since December 2024](#data-snapshot-and-changes-since-december-2024) explains how they
+differ from the previous products.
 
 ```python
 from wearable_project import DataLoaders
@@ -105,7 +113,7 @@ data.df_columns_metadata  # per-column role, description, dtype, non-null count,
 data.load_report          # source, root, phase, files, filters, projection and verification provenance
 ```
 
-> **One load always represents one source.** Version 0.4.0 does not merge Apple and Google observations, select a
+> **One load always represents one source.** Version 0.4.1 does not merge Apple and Google observations, select a
 > preferred source, deduplicate across sources, reconcile source intervals, or map both Sleep ontologies into one
 > representation. Those are later harmonization decisions, not DataLoader behavior.
 
@@ -180,13 +188,14 @@ profile.participants  # one row per participant
 
 ## Available features and HPP cohort coverage
 
-The final full-cohort acceptance run on **5 November 2026** found every public feature in both native and curated
-roots, with identical participant and row counts across phases. The counts below are therefore per phase.
+The permanent roots were rebuilt from the database dump of 16 October 2026. The final full-cohort acceptance run on
+**1 December 2026** found every public feature in both native and curated roots, with identical participant and row
+counts across phases. The counts below are therefore per phase.
 
 | Source          | Public features | Feature files |        Rows | Native size | Curated size | Largest participant coverage    |
 |-----------------|----------------:|--------------:|------------:|------------:|-------------:|---------------------------------|
-| Apple HealthKit |              33 |        23,335 | 451,653,688 |    103.9 GB |     107.9 GB | `StepCount`: 4,006 participants |
-| Google Fitness  |              67 |        32,707 |  13,476,849 |     1.64 GB |      1.89 GB | `Calories`: 5,558 participants  |
+| Apple HealthKit |              33 |        36,370 | 938,555,126 |    223.4 GB |     231.7 GB | `StepCount`: 4,489 participants |
+| Google Fitness  |              67 |        33,572 |  14,849,109 |     1.76 GB |      2.03 GB | `Calories`: 5,842 participants  |
 
 Bars in the participant charts are linear. Row charts use a logarithmic scale because feature sizes span many
 orders of magnitude. These are cohort snapshots, not hard-coded loader limits; use `profile()` for the current root.
@@ -196,38 +205,38 @@ orders of magnitude. These are cohort snapshots, not hard-coded loader limits; u
 Participants with each feature:
 
 ```text
-StepCount              ██████████████████████████████████████████████████ 4,006
-ActiveEnergyBurned     ████████████████████████ 1,888
-BasalEnergyBurned      ██████████████████████ 1,744
-Height                 ████████████████████▌ 1,639
-DistanceWalkingRunning ████████████████████ 1,602
-FlightsClimbed         ███████████████████ 1,570
-Weight                 ██████████████████ 1,553
-ActivitySummary        ██████████████ 1,085
-HeartRate              █████████████ 1,055
-Sleep                  ████████████ 1,032
-RestingHeartRate       █████████ 753
-Vo2Max                 ███████ 573
-HeartRateVariability   ███████ 568
-WalkingHeartRate       ██████ 540
-Mindful                ██████ 514
-OxygenSaturation       ██████ 460
-RespiratoryRate        █████ 425
-DailyDistanceCycling   █████ 405
-Electrocardiogram      ████ 349
-BMI                    ████ 324
-DailyDistanceSwimming  ███ 253
-BodyFatPercentage      ███ 224
-LeanBodyMass           ██ 157
-EnergyConsumed         █ 106
-Protein                █ 103
-Carbohydrates          █ 101
-BloodPressure          █ 97
-TotalFat               █ 95
-WaistCircumference     ▋ 52
-BloodGlucose           ▌ 39
-BodyTemperature        ▎ 20
-BloodAlcoholContent    ▏ 2
+StepCount              ██████████████████████████████████████████████████ 4,489
+ActiveEnergyBurned     ████████████████████████████████▎ 2,898
+BasalEnergyBurned      ██████████████████████████████▏ 2,703
+DistanceWalkingRunning ████████████████████████████▏ 2,529
+Height                 ████████████████████████████ 2,517
+FlightsClimbed         ███████████████████████████▊ 2,495
+Weight                 ██████████████████████████▉ 2,411
+ActivitySummary        ████████████████████▏ 1,810
+HeartRate              ███████████████████▋ 1,761
+Sleep                  ██████████████████▉ 1,693
+RestingHeartRate       ██████████████▊ 1,321
+HeartRateVariability   ███████████▍ 1,016
+Vo2Max                 ███████████▎ 1,010
+WalkingHeartRate       ██████████▊ 962
+RespiratoryRate        ██████████▏ 912
+OxygenSaturation       █████████▎ 836
+Mindful                █████████▏ 818
+DailyDistanceCycling   ████████▍ 753
+Electrocardiogram      ██████▉ 622
+BMI                    ██████▎ 560
+DailyDistanceSwimming  █████▏ 461
+BodyFatPercentage      ████▍ 389
+LeanBodyMass           ███▎ 288
+EnergyConsumed         ██▏ 192
+Protein                ██▏ 187
+BloodPressure          ██ 183
+Carbohydrates          ██ 183
+TotalFat               █▉ 172
+WaistCircumference     ▉ 82
+BloodGlucose           ▉ 75
+BodyTemperature        ▍ 38
+BloodAlcoholContent    ▏ 3
 PeakFlow               ▏ 1
 ```
 
@@ -235,39 +244,39 @@ PeakFlow               ▏ 1
 <summary>Rows per feature (log scale)</summary>
 
 ```text
-HeartRate              ███████████████████████████████████████████████████ 275,540,794
-StepCount              ███████████████████████████████████████████████ 60,014,907
-DistanceWalkingRunning ██████████████████████████████████████████████ 40,879,374
-BasalEnergyBurned      █████████████████████████████████████████████ 28,792,402
-ActiveEnergyBurned     ████████████████████████████████████████████ 19,812,185
-FlightsClimbed         ██████████████████████████████████████████ 9,876,659
-Sleep                  █████████████████████████████████████████ 5,469,021
-RespiratoryRate        ████████████████████████████████████████ 3,604,591
-HeartRateVariability   ███████████████████████████████████████ 2,250,623
-OxygenSaturation       ██████████████████████████████████████ 1,672,342
-ActivitySummary        █████████████████████████████████████▏ 1,530,301
-RestingHeartRate       ███████████████████████████████████ 570,414
-BloodGlucose           ███████████████████████████████████ 546,853
-WalkingHeartRate       ██████████████████████████████████ 384,732
-Weight                 ███████████████████████████████ 113,700
-Vo2Max                 ██████████████████████████████ 92,210
-DailyDistanceCycling   █████████████████████████████ 68,704
-BMI                    ████████████████████████████ 68,337
-BodyFatPercentage      ███████████████████████████ 44,719
-EnergyConsumed         ███████████████████████████ 44,174
-Protein                ███████████████████████████ 39,091
-LeanBodyMass           ███████████████████████████ 38,992
-Carbohydrates          ███████████████████████████ 38,855
-TotalFat               ███████████████████████████ 38,101
-Mindful                ███████████████████████████ 36,761
-DailyDistanceSwimming  ██████████████████████████ 28,248
-BodyTemperature        ██████████████████████████ 26,469
-Height                 ████████████████████████ 12,080
-BloodPressure          ████████████████████████ 10,346
-Electrocardiogram      ██████████████████████ 6,519
-BloodAlcoholContent    ████████████████ 835
-WaistCircumference     ██████████████ 346
-PeakFlow               ██ 3
+HeartRate              ██████████████████████████████████████████████████ 583,493,666
+StepCount              █████████████████████████████████████████████▊ 102,565,302
+DistanceWalkingRunning █████████████████████████████████████████████ 76,757,002
+BasalEnergyBurned      ████████████████████████████████████████████▊ 68,383,837
+ActiveEnergyBurned     ███████████████████████████████████████████▊ 45,997,293
+FlightsClimbed         █████████████████████████████████████████▌ 18,789,153
+Sleep                  ████████████████████████████████████████▊ 13,732,627
+RespiratoryRate        ████████████████████████████████████████ 10,373,699
+HeartRateVariability   ██████████████████████████████████████▍ 5,476,491
+OxygenSaturation       █████████████████████████████████████▊ 4,183,376
+ActivitySummary        █████████████████████████████████████▌ 3,744,875
+RestingHeartRate       ██████████████████████████████████▊ 1,244,453
+BloodGlucose           ██████████████████████████████████▍ 1,038,679
+WalkingHeartRate       █████████████████████████████████▉ 854,986
+BodyTemperature        ████████████████████████████████ 415,791
+Weight                 ██████████████████████████████▍ 209,012
+Vo2Max                 ██████████████████████████████▍ 207,885
+DailyDistanceCycling   █████████████████████████████▌ 145,477
+BMI                    █████████████████████████████▏ 127,921
+EnergyConsumed         █████████████████████████████ 121,410
+Protein                █████████████████████████████ 119,662
+Carbohydrates          █████████████████████████████ 119,395
+TotalFat               ████████████████████████████▊ 111,795
+BodyFatPercentage      ████████████████████████████▏ 84,359
+LeanBodyMass           ███████████████████████████▋ 70,726
+DailyDistanceSwimming  ███████████████████████████▏ 55,950
+Mindful                ███████████████████████████ 54,738
+BloodPressure          █████████████████████████▉ 34,121
+Height                 █████████████████████████ 24,554
+Electrocardiogram      ███████████████████████▉ 15,521
+BloodAlcoholContent    ████████████████▋ 836
+WaistCircumference     ███████████████▌ 531
+PeakFlow               ██▊ 3
 ```
 
 </details>
@@ -277,22 +286,22 @@ PeakFlow               ██ 3
 Participants with each feature:
 
 ```text
-Calories                      ██████████████████████████████████████████████████ 5,558
-StepCount                     ████████████████████████████████████████████████▌ 5,394
-Weight                        ████████████████████████████████████████████████ 5,340
-Distance                      ███████████████████████████████████████████████ 5,267
-UnknownActivity               █████████████████████ 2,354
-Walking                       ████████████████████ 2,243
-InVehicle                     ████████████████████ 2,229
+Calories                      ██████████████████████████████████████████████████ 5,842
+Weight                        ████████████████████████████████████████████████▎ 5,637
+Distance                      ███████████████████████████████████████████████▍ 5,539
+StepCount                     ██████████████████████████████████████████████▎ 5,406
+UnknownActivity               ████████████████████▏ 2,354
+Walking                       ███████████████████▎ 2,243
+InVehicle                     ███████████████████▏ 2,229
 Running                       ██████████████ 1,633
-Biking                        ██████████ 1,100
-Still                         ██████████ 1,093
+Biking                        █████████▍ 1,100
+Still                         █████████▍ 1,093
 OtherActivity                 ▌ 61
 Pilates                       ▎ 34
 Sleep                         ▎ 34
 StrengthTraining              ▎ 29
 Calisthenics                  ▎ 27
-Swimming                      ▎ 21
+Swimming                      ▏ 21
 BikingMountain                ▏ 20
 Weightlifting                 ▏ 20
 WalkingFitness                ▏ 18
@@ -350,61 +359,61 @@ VolleyballIndoor              ▏ 1
 <summary>Rows per feature (log scale)</summary>
 
 ```text
-Calories                      ██████████████████████████████████████████████████ 4,059,476
-Walking                       █████████████████████████████████████████████████ 2,633,002
-StepCount                     ████████████████████████████████████████████████ 2,174,908
-UnknownActivity               ███████████████████████████████████████████████ 1,710,270
-Distance                      ██████████████████████████████████████████████ 1,369,648
-Still                         █████████████████████████████████████████████ 930,098
-InVehicle                     ███████████████████████████████████████████ 460,997
-Weight                        ████████████████████████████████████ 61,939
-Running                       ███████████████████████████████████ 51,558
-Biking                        ████████████████████████████████▌ 19,816
-OtherActivity                 ████████████████████████ 1,540
-Sleep                         ███████████████████████ 1,173
-StrengthTraining              ███████████████████ 286
-Pilates                       █████████████████▌ 209
-Yoga                          █████████████████ 198
+Calories                      ██████████████████████████████████████████████████ 5,074,547
+Walking                       ███████████████████████████████████████████████▉ 2,633,002
+StepCount                     ███████████████████████████████████████████████▎ 2,203,010
+UnknownActivity               ██████████████████████████████████████████████▌ 1,710,270
+Distance                      ██████████████████████████████████████████████▌ 1,689,947
+Still                         ████████████████████████████████████████████▌ 930,098
+InVehicle                     ██████████████████████████████████████████▎ 460,997
+Weight                        ████████████████████████████████████▏ 70,727
+Running                       ███████████████████████████████████▏ 51,558
+Biking                        ████████████████████████████████ 19,816
+OtherActivity                 ███████████████████████▊ 1,540
+Sleep                         ██████████████████████▉ 1,173
+StrengthTraining              ██████████████████▍ 286
+Pilates                       █████████████████▎ 209
+Yoga                          █████████████████▏ 198
 RunningTreadmill              █████████████████ 190
-Calisthenics                  █████████████████ 177
-BikingMountain                ████████████████▌ 154
-StairClimbing                 ████████████████ 118
-WalkingFitness                ████████████████ 115
-Weightlifting                 ███████████████ 99
-BikingSpinning                ███████████████ 81
-SwimmingPool                  ███████████████ 78
-Elliptical                    ██████████████ 69
-Swimming                      ██████████████ 66
-CircuitTraining               ██████████████ 63
-IntervalTrainingHighIntensity ██████████████ 58
-Aerobics                      █████████████ 51
-WalkingTreadmill              █████████████ 48
-BikingStationary              █████████████ 47
-Meditation                    ████████████ 39
+Calisthenics                  ████████████████▊ 177
+BikingMountain                ████████████████▎ 154
+StairClimbing                 ███████████████▌ 118
+WalkingFitness                ███████████████▍ 115
+Weightlifting                 ██████████████▉ 99
+BikingSpinning                ██████████████▎ 81
+SwimmingPool                  ██████████████▏ 78
+Elliptical                    █████████████▊ 69
+Swimming                      █████████████▋ 66
+CircuitTraining               █████████████▍ 63
+IntervalTrainingHighIntensity █████████████▏ 58
+Aerobics                      ████████████▊ 51
+WalkingTreadmill              ████████████▌ 48
+BikingStationary              ████████████▌ 47
+Meditation                    ███████████▉ 39
 Hiking                        ███████████ 30
-RunningJogging                ███████████ 26
-WalkingNordic                 ██████████▌ 24
+RunningJogging                ██████████▌ 26
+WalkingNordic                 ██████████▎ 24
 Crossfit                      ██████████ 22
-BikingUtility                 ██████████ 21
-MartialArts                   ██████████ 21
-Tennis                        ██████████ 20
-IntervalTraining              █████████ 15
-BikingRoad                    ████████ 10
-Gymnastics                    ████████ 10
-Gardening                     ███████ 9
-Zumba                         ███████ 8
-Basketball                    ██████ 7
-Dancing                       ██████ 7
-Ergometer                     ██████ 6
-SwimmingOpenWater             ██████ 6
-Kayaking                      █████ 5
-BikingHand                    ███ 3
-Boxing                        ███ 3
-Rowing                        ███ 3
-StairClimbingMachine          ███ 3
-Volleyball                    ███ 3
-Height                        ██ 2
-RockClimbing                  ██ 2
+BikingUtility                 █████████▉ 21
+MartialArts                   █████████▉ 21
+Tennis                        █████████▊ 20
+IntervalTraining              ████████▊ 15
+BikingRoad                    ███████▌ 10
+Gymnastics                    ███████▌ 10
+Gardening                     ███████▏ 9
+Zumba                         ██████▊ 8
+Basketball                    ██████▎ 7
+Dancing                       ██████▎ 7
+Ergometer                     █████▊ 6
+SwimmingOpenWater             █████▊ 6
+Kayaking                      █████▎ 5
+BikingHand                    ███▌ 3
+Boxing                        ███▌ 3
+Rowing                        ███▌ 3
+StairClimbingMachine          ███▌ 3
+Volleyball                    ███▌ 3
+Height                        ██▎ 2
+RockClimbing                  ██▎ 2
 GuidedBreathing               ▏ 1
 Handball                      ▏ 1
 HorsebackRiding               ▏ 1
@@ -424,6 +433,48 @@ VolleyballIndoor              ▏ 1
 `UnknownActivity` is an accepted Google activity label and has a public loader. `UnregisteredActivity` is a separate
 exceptional fallback for future, unknown exporter labels; it is intentionally not part of the public catalog, and
 `cohort_acceptance` surfaces it for review rather than silently accepting it.
+
+### Data snapshot and changes since December 2024
+
+| Product                           | Built from                         | Participants in the export | With Apple files | With Google files |
+|-----------------------------------|------------------------------------|---------------------------:|-----------------:|------------------:|
+| Permanent roots (loader defaults) | Database dump of 16 October 2026   |                     10,465 |            4,610 |             6,272 |
+| Previous roots, suffix `_2024-12` | Cumulative export of December 2024 |                      9,798 |            4,081 |             5,983 |
+
+Every participant and every feature file of the previous products is also present in the permanent roots. The
+previous native and curated roots are kept beside them, under the same folder names with the suffix `_2024-12`, so
+that an analysis made before the update can be reproduced:
+
+```python
+from wearable_project.DataLoaders import StepCountLoader
+
+current = StepCountLoader()                                      # permanent curated root
+previous = StepCountLoader(root=f"{current.data_root}_2024-12")  # the product as published in December 2024
+```
+
+Google native loads of a `_2024-12` root need the release that built it (the wheel of November 2026), because a
+native load requires the root's registry version to equal the installed one. Every other load of the previous roots
+works with the current release.
+
+The two products differ in more than the added months. The source database keeps one record per participant, source,
+feature and day and overwrites it whenever a phone sends that day again. This happens continuously and is not
+introduced by conversion, processing or curation. Of the 26.8 million records exported in December 2024, 6.6% hold
+different content in the October 2026 dump and none was deleted. Most rewrites express the same day in another form;
+the main cases that change or remove published information are:
+
+| Feature           | Change in days that were already published                                                                                               | Extent                                                                          |
+|-------------------|------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------|
+| Apple `HeartRate` | Same device series with 27% fewer samples; hourly means shift by a median of 0.07 bpm, daily maximum over 10 bpm lower on 9% of the days | 82,677 days of 482 participants; 12.0 of 275.5 million published samples absent |
+| Apple `Sleep`     | Intervals rewritten; 97% of the nights cover the same time, 697 nights lost more than one hour                                           | 60,939 nights of 240 participants                                               |
+| Apple `StepCount` | Daily total replaced by hourly totals (method 1.0 to 2.0); the day total differs on 46% of the days, by 10% or more on 9%                | 895,054 days of 625 participants                                                |
+| Google `Calories` | Daily value lowered, typically to a basal-only value (median 171 kcal or 11% less); 5,527 of these days became zero                      | 138,825 days of 639 participants                                                |
+| Google `Distance` | Daily value lowered on 3,224 days and raised on 1,152                                                                                    | 4,376 days of 201 participants                                                  |
+
+Results computed on these features before the update are therefore not expected to reproduce exactly on the
+permanent roots. To check a specific participant, `EV_report_files/update_2026-10/` beside the permanent roots holds
+one table per source (`row_diff_apple.csv`, `row_diff_google.csv`) that counts, for every participant and feature
+whose native file differs, the previously published rows that are unchanged, changed or gone; its `README.txt`
+defines the columns.
 
 ## DataLoader reference
 
@@ -574,6 +625,12 @@ The state database is opened read-only. Loading refuses active SQLite sidecars, 
 participant paths and malformed managed-state evidence. A mismatch raises `DataLoaderStateError` before data are
 returned.
 
+Google roots are also tied to the installed release. A native load requires the root's state schema and registry
+version to equal the installed ones; a curated load requires the root's curated schema and contract fingerprint to
+match. The permanent Google native root records registry `2026-11-google-fitness-native-wp1`, so an installation that
+predates this registry refuses Google native loads with `DataLoaderStateError` (`incompatible Google Fitness native
+registry`) until the package is upgraded. Curated loads and all Apple loads do not depend on the registry version.
+
 ### Time semantics
 
 HealthKit and Google Fitness define feature semantics, not one universal sample cadence. The loader preserves the
@@ -630,9 +687,9 @@ data = loader.get_data(registration_codes=participant_batch)
 ```
 
 `get_data()` refuses requests above 50,000,000 rows by default and raises `DataLoaderSizeError`. Where state provides
-exact counts, refusal occurs before a CSV is parsed. Full-cohort Apple HeartRate (275,540,794 rows) and StepCount
-(60,014,907 rows) exceed this default; load them in participant/date batches or pass an explicit `max_rows` override
-for a suitably provisioned job.
+exact counts, refusal occurs before a CSV is parsed. Full-cohort Apple HeartRate (583,493,666 rows), StepCount
+(102,565,302 rows), DistanceWalkingRunning (76,757,002 rows) and BasalEnergyBurned (68,383,837 rows) exceed this
+default; load them in participant/date batches or pass an explicit `max_rows` override for a suitably provisioned job.
 
 ```python
 loader.get_data(max_rows=150_000_000)  # explicit high-memory decision for this call
@@ -714,14 +771,13 @@ version 1 with version 2.
 | Height     | Candidate `m` documented; canonical mapping withheld           |
 | Activities | Multiple measurement dimensions; no singular harmonized scalar |
 
-Detailed contracts are available in
-[`docs/GOOGLE_FITNESS_NATIVE_DATALOADERS.md`](docs/GOOGLE_FITNESS_NATIVE_DATALOADERS.md) and
-[`docs/GOOGLE_FITNESS_CURATED_DATALOADERS.md`](docs/GOOGLE_FITNESS_CURATED_DATALOADERS.md).
+Use `DataLoaders.info(feature, source="google_fitness", include_evidence=True)`, with `phase="native"` for the native
+product, for the full row meaning, unit policy, caveats and evidence for one feature.
 
 ## Statistics, metrics, figures and reports
 
 The source-aware DataLoaders read Apple and Google independently. The higher-level modules below remain **Apple
-HealthKit analytical contracts** in 0.4.0 because they depend on Apple local-time evidence, feature semantics and
+HealthKit analytical contracts** in 0.4.1 because they depend on Apple local-time evidence, feature semantics and
 unit policies. They do not merge sources or reinterpret Google data as Apple data.
 
 | Module            | Main outputs                                                                        |
@@ -773,9 +829,12 @@ python -m wearable_project.utils.data_statistics daily \
 ## Processing and curation for data engineers
 
 Most users should not rebuild the permanent products. This section is for maintainers working from the cumulative
-monthly HPP export.
+monthly HPP export, or from a database dump that is first converted to that layout.
 
 ```text
+database dump (chunk_*.parquet)
+   └── convert-chunks ───────────▶ mixed raw export (cumulative monthly layout)
+
 mixed raw export
    ├── process apple-healthkit ──▶ managed Apple native root ──▶ curated Apple root
    └── process google-fitness  ──▶ managed Google native root ─▶ curated Google root
@@ -783,9 +842,43 @@ mixed raw export
                                      source-aware DataLoaders
 ```
 
-Each processor reads only its own rows from the mixed export. Native processing writes one file per participant and
-feature and records lineage, counts and hashes in `.wearable_state.sqlite`. Curation writes an independent root,
+Each processor reads only its own rows from the mixed export; rows of any other source are left unread (the October
+2026 dump holds 897 `GoogleHealthConnect` rows of 5 participants). Native processing writes one file per participant
+and feature and records lineage, counts and hashes in `.wearable_state.sqlite`. Curation writes an independent root,
 preserves all native rows/values, and records decisions in `.wearable_curation_state.sqlite`.
+
+### Database dump conversion
+
+The October 2026 data arrived as a database dump of Parquet chunks (`chunk_NNNNNN.parquet`) instead of the cumulative
+monthly export. `convert-chunks` rewrites a dump in the export layout that the processors read
+(`<participant_id>/<YYYY-M>.csv` plus `export-ended.txt`). It changes the container, never the content, and requires
+`pyarrow`.
+
+```bash
+DUMP=/path/to/dump/chunks
+RAW=/path/to/exported-at-YYYY-MM
+PREVIOUS_RAW=/path/to/exported-at-PREVIOUS
+
+wearable-project convert-chunks run --input "$DUMP" --output "$RAW" --workers 16
+wearable-project convert-chunks verify --input "$DUMP" --output "$RAW" --workers 16
+wearable-project convert-chunks compare-reference --reference "$PREVIOUS_RAW" --output "$RAW" --workers 16
+```
+
+- `run` is resumable and publishes each participant directory atomically. When the dump holds a database row more
+  than once, the version with the latest `updated_at` is kept. The run ends with the verification unless
+  `--no-verify` is given.
+- `verify` recomputes the expected export from the original chunks with independent code and checks every published
+  row, the byte layout of every file and its SHA-256. It can be repeated at any time.
+- `compare-reference` compares the result with an earlier export file by file and row by row. Rows that the database
+  did not change must be byte-identical; rows it changed, added or removed are counted. Exit status 3 reports a
+  suspected converter defect.
+- Conversion metadata (`run.json`, per-participant records and the final `manifest.json`) stays in
+  `<output>/.converter`, which the processors ignore.
+
+The dump of 16 October 2026 (875 chunks, 43,689,426 rows after reconciling 2,105 repeated row ids) became
+`exported-at-2026-10`: 517,760 month files for 10,465 participants. Of the 400,522-month files of the December 2024
+export, 207,064 are byte-identical in it; every other one holds rows that the database changed or added afterward,
+and no row was deleted.
 
 ### Apple HealthKit pipeline
 
@@ -837,7 +930,7 @@ wearable-project curate google-fitness \
   --verify-native-hashes --verify-existing-hashes --json-summary
 ```
 
-There is no combined `run google-fitness` command in 0.4.0; run the two explicit stages above.
+There is no combined `run google-fitness` command in 0.4.1; run the two explicit stages above.
 
 ### Operational guarantees and inspection commands
 
@@ -846,9 +939,20 @@ There is no combined `run google-fitness` command in 0.4.0; run the two explicit
 - Unchanged participants are skipped; changed participants are recomputed from their complete retained source
   history. `--mode rebuild` rebuilds everything.
 - `strict-cumulative` blocks missing committed months and rebuilds when historical input changes.
+- A changed parser or registry version makes the planner rebuild every participant of that source.
+- Google native processing accepts a record only when it matches the declared source contract of its feature and
+  collection-method version. Any other record is kept in state as a malformed candidate and counted in the run
+  report, never guessed. Registry `2026-11-google-fitness-native-wp1` extends the `Calories` 2.0 contract with the
+  optional field `was_manually_entered`, accepted only as `false` and not materialized.
 - Native and curated roots must be distinct and must not be nested.
 - `process-scan <source>` is read-only and reports the next plan without creating or changing files.
 - `--json-summary` emits the complete machine-readable run report.
+- Choose `--workers` for Apple native processing by memory, not by cores. A worker holds one participant's complete
+  source history, the largest participants are started first, and peak memory is about 35 times a participant's
+  source bytes (34 GB for the largest participant of the October 2026 export).
+- Reference run (128 cores, 502 GiB): rebuilding both sources from the 237 GB October 2026 export took 9 hours for
+  Apple native processing (20 workers) and 2.5 hours for Google native processing (32 workers), which together peaked
+  at 264 GiB, and less than one hour of curation per source.
 
 ```bash
 wearable-project process-scan apple-healthkit --input "$RAW" --output "$APPLE_NATIVE"
@@ -879,27 +983,31 @@ It:
 
 ### Permanent-root gate
 
-Run the checked-in wrapper from the repository root:
+Run the gate for both sources from an environment in which the release is installed:
 
 ```bash
 set -euo pipefail
 
-export LAB_GROUP=segalg
-export APPLE_NATIVE=/path/to/cleaned_apple_healthkit
-export APPLE_CURATED=/path/to/curated_apple_healthkit
-export GOOGLE_NATIVE=/path/to/cleaned_google_fitness
-export GOOGLE_CURATED=/path/to/curated_google_fitness
-export PARTICIPANTS=50
-export SEED=1
-export HASH_WORKERS=16
-export OUT=/path/outside/the/data/acceptance_0_4_0
+LAB_GROUP=segalg
+APPLE_NATIVE=/path/to/cleaned_apple_healthkit
+APPLE_CURATED=/path/to/curated_apple_healthkit
+GOOGLE_NATIVE=/path/to/cleaned_google_fitness
+GOOGLE_CURATED=/path/to/curated_google_fitness
+OUT=/path/outside/the/data/acceptance_0_4_1
 
-bash scripts/release_0_4_0/RUN_FULL_COHORT_GATES.sh \
-  2>&1 | tee "$OUT.run.log"
+python -m wearable_project.utils.cohort_acceptance \
+  --source apple_healthkit --native "$APPLE_NATIVE" --curated "$APPLE_CURATED" \
+  --participants 50 --seed 1 --verify-all-hashes --hash-workers 16 \
+  --required-group "$LAB_GROUP" --fail-on-warnings --out "$OUT/apple_healthkit"
+
+python -m wearable_project.utils.cohort_acceptance \
+  --source google_fitness --native "$GOOGLE_NATIVE" --curated "$GOOGLE_CURATED" \
+  --participants 50 --seed 1 --verify-all-hashes --hash-workers 16 \
+  --required-group "$LAB_GROUP" --fail-on-warnings --out "$OUT/google_fitness"
 ```
 
-The wrapper invokes both sources with `--verify-all-hashes`, `--required-group` and `--fail-on-warnings`. Stable
-release evidence requires, for both reports:
+Both commands use `--verify-all-hashes`, `--required-group` and `--fail-on-warnings`. Stable release evidence
+requires, in the `cohort_acceptance.json` of both reports:
 
 ```json
 {
@@ -913,12 +1021,13 @@ release evidence requires, for both reports:
 therefore loaded fully, while `--verify-all-hashes` still covers every committed file. Use `--participants 0` only
 when every stored row must also be parsed.
 
-The final 5 November 2026 permanent-root run passed both sources with zero failures and zero warnings and verified:
+The final 1 December 2026 permanent-root run, on the roots rebuilt from the October 2026 database dump, passed both
+sources with zero failures and zero warnings and verified:
 
 ```text
-Apple native + curated: 46,670 files, 211.8 GB
-Google native + curated: 65,414 files, 3.53 GB
-Combined:                112,084 files, 215.3 GB, 0 hash failures
+Apple native + curated: 72,740 files, 455.2 GB
+Google native + curated: 67,144 files, 3.79 GB
+Combined:                139,884 files, 458.9 GB, 0 hash failures
 ```
 
 ### Python and pandas compatibility gate
@@ -934,25 +1043,30 @@ installed-wheel smoke test in the supported matrix:
 | 3.12   | 3.0.x                      | pandas 3 timestamp/dtype behavior |
 | 3.13   | 2.2.x or current supported | Newest Python/build environment   |
 
-Use the checked-in isolated runner for one matrix row:
+Run one matrix row in an isolated environment, from the root of a checkout:
 
 ```bash
-PYTHON=/path/to/python3.12 \
-PANDAS_SPEC='pandas==2.2.*' \
-WEARABLE_NATIVE_SAMPLE=/path/to/cleaned_apple_healthkit \
-WEARABLE_CURATED_SAMPLE=/path/to/curated_apple_healthkit \
-WEARABLE_GOOGLE_NATIVE_SAMPLE=/path/to/cleaned_google_fitness \
-WEARABLE_GOOGLE_CURATED_SAMPLE=/path/to/curated_google_fitness \
-scripts/release_0_4_0/RUN_COMPATIBILITY_ENV.sh
+/path/to/python3.12 -m venv /path/to/compat_env
+source /path/to/compat_env/bin/activate
+python -m pip install 'pandas==2.2.*' -e ".[dev]"
+
+export WEARABLE_NATIVE_SAMPLE=/path/to/cleaned_apple_healthkit
+export WEARABLE_CURATED_SAMPLE=/path/to/curated_apple_healthkit
+export WEARABLE_GOOGLE_NATIVE_SAMPLE=/path/to/cleaned_google_fitness
+export WEARABLE_GOOGLE_CURATED_SAMPLE=/path/to/curated_google_fitness
+python -m pytest -rs
 ```
+
+pandas releases older than 2.2.2 cannot be imported with NumPy 2; add `'numpy<2'` to install command for those
+rows.
 
 ### Build and release-integrity gate
 
 After every tracked source change and before building final artifacts:
 
 ```bash
-python -m wearable_project.utils.regenerate_manifest --write --release-label 0.4.0
-python -m wearable_project.utils.regenerate_manifest --check --release-label 0.4.0
+python -m wearable_project.utils.regenerate_manifest --write --release-label 0.4.1
+python -m wearable_project.utils.regenerate_manifest --check --release-label 0.4.1
 python -m pip install --upgrade build
 python -m build
 ```
@@ -960,7 +1074,7 @@ python -m build
 Install both wheel and source distribution outside the checkout, run representative Apple and Google loads, and
 record SHA-256 digests for source archive, wheel, source distribution, test evidence and cohort reports.
 
-## Repository layout and developer documentation
+## Repository layout
 
 ```text
 wearable_project/
@@ -972,6 +1086,7 @@ wearable_project/
 │   │   ├── _contracts.py            # Source-neutral adapter and feature/root contracts
 │   │   ├── _sources.py              # Source catalogs, default roots and managed-root identity
 │   │   └── info.py                  # Source-aware static discovery and feature reports
+│   ├── converter/                   # Database dump (Parquet chunks) to cumulative monthly export, with verifier
 │   ├── processing/
 │   │   ├── apple_healthkit/
 │   │   └── google_fitness/
@@ -982,7 +1097,6 @@ wearable_project/
 │   ├── cli.py
 │   └── exceptions.py
 ├── tests/
-├── docs/
 ├── README.md
 ├── LICENSE
 └── pyproject.toml
@@ -1002,7 +1116,7 @@ python -m pytest -rs
 ```
 
 Tests that require sample roots are skipped when the corresponding environment variable is absent; `-rs` reports
-why. Parquet tests additionally require `pyarrow`.
+why. Parquet and converter tests additionally require `pyarrow`, which the `dev` extra installs.
 
 ## License
 

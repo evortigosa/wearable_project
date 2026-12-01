@@ -88,7 +88,7 @@ class AppleHealthKitAdapter:
                 feature=feature,
                 classification="supported_non_public",
                 detail=(
-                    "Apple native processing supports this feature, but wearable-project 0.4.0 deliberately "
+                    "Apple native processing supports this feature, but wearable-project 0.4.1 deliberately "
                     "does not expose it through the established 33-feature public DataLoader catalog"
                 ),
             )

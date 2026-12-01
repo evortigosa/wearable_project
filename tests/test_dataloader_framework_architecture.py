@@ -17,7 +17,7 @@ import sys
 from pathlib import Path
 import pandas as pd
 import pytest
-from wearable_project import DataLoaders
+from wearable_project import DataLoaders, __release_label__, __version__
 from wearable_project.DataLoaders._base import AppleHealthFeatureLoader, DataLoaderStateError
 from wearable_project.DataLoaders._contracts import SourceAdapter
 from wearable_project.DataLoaders._sources import GOOGLE_FITNESS_PUBLIC_FEATURES, WearableSource, get_source_adapter
@@ -104,7 +104,7 @@ def _canonical_payload_hash(payload: object) -> str:
 
 
 def _with_increment3_release_identity(value: object) -> object:
-    """Normalize the intentional 0.4.0 release identity before comparing Apple behavior with Increment 3."""
+    """Normalize the current release identity before comparing Apple behavior with Increment 3 (0.3.0)."""
 
     if isinstance(value, dict):
         return {key: _with_increment3_release_identity(item) for key, item in value.items()}
@@ -112,7 +112,7 @@ def _with_increment3_release_identity(value: object) -> object:
         return [_with_increment3_release_identity(item) for item in value]
     if isinstance(value, tuple):
         return tuple(_with_increment3_release_identity(item) for item in value)
-    return "0.3.0" if value == "0.4.0" else value
+    return "0.3.0" if value in (__version__, __release_label__) else value
 
 
 def test_source_adapters_satisfy_the_runtime_contract():
@@ -301,7 +301,7 @@ def test_apple_static_info_remains_byte_and_payload_equivalent_to_increment3():
 
     assert set(reports) == set(expected)
     for name, report in reports.items():
-        baseline_text = report.text.replace("0.4.0", "0.3.0")
+        baseline_text = report.text.replace(__version__, "0.3.0").replace(__release_label__, "0.3.0")
         baseline_payload = _with_increment3_release_identity(report.payload)
         assert hashlib.sha256(baseline_text.encode("utf-8")).hexdigest() == expected[name]["text_sha256"], name
         assert _canonical_payload_hash(baseline_payload) == expected[name]["payload_sha256"], name

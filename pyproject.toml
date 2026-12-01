@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "wearable-project"
-version = "0.4.0"
+version = "0.4.1"
 description = "Participant-oriented Apple HealthKit and Google Fitness processing, curation, and HPP-style data loaders"
 authors = [
   {name = "Evandro S. Ortigossa", email = "evortigosa@gmail.com"},
@@ -18,7 +18,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+# pyarrow is needed only by the database-dump converter (convert-chunks) and by Parquet exports of statistics runs.
+parquet = ["pyarrow>=14.0.1"]
+dev = ["pytest>=8", "pyarrow>=14.0.1"]
 
 [project.scripts]
 wearable-project = "wearable_project.cli:main"
