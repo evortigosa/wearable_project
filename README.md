@@ -464,7 +464,7 @@ the main cases that change or remove published information are:
 
 | Feature           | Change in days that were already published                                                                                               | Extent                                                                          |
 |-------------------|------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------|
-| Apple `HeartRate` | Same device series with 27% fewer samples; hourly means shift by a median of 0.07 bpm, daily maximum over 10 bpm lower on 9% of the days | 82,677 days of 482 participants; 12.0 of 275.5 million published samples absent |
+| Apple `HeartRate` | Same device series with 27% fewer samples; hourly means shift by a median of 0.07 bpm, daily maximum over 10 bpm lower on 9% of the days | 82,677 days of 482 participants; 10.9 of 275.5 million published samples absent |
 | Apple `Sleep`     | Intervals rewritten; 97% of the nights cover the same time, 697 nights lost more than one hour                                           | 60,939 nights of 240 participants                                               |
 | Apple `StepCount` | Daily total replaced by hourly totals (method 1.0 to 2.0); the day total differs on 46% of the days, by 10% or more on 9%                | 895,054 days of 625 participants                                                |
 | Google `Calories` | Daily value lowered, typically to a basal-only value (median 171 kcal or 11% less); 5,527 of these days became zero                      | 138,825 days of 639 participants                                                |
@@ -876,7 +876,7 @@ wearable-project convert-chunks compare-reference --reference "$PREVIOUS_RAW" --
   `<output>/.converter`, which the processors ignore.
 
 The dump of 16 October 2026 (875 chunks, 43,689,426 rows after reconciling 2,105 repeated row ids) became
-`exported-at-2026-10`: 517,760 month files for 10,465 participants. Of the 400,522-month files of the December 2024
+`exported-at-2026-10`: 517,760 month files for 10,465 participants. Of the 400,522 month files of the December 2024
 export, 207,064 are byte-identical in it; every other one holds rows that the database changed or added afterward,
 and no row was deleted.
 
